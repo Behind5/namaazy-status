@@ -1,1 +1,1 @@
-{"hosting":{"ignore":["firebase.json","**/.*","**/node_modules/**"],"public":"web"}}
+{"hosting":{"site":"namaazy-status","ignore":["firebase.json","**/.*","**/node_modules/**"],"public":"web"}}
