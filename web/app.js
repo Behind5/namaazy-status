@@ -15,12 +15,12 @@
   'use strict';
 
   var FIREBASE_CONFIG = {
-    apiKey: 'YOUR_API_KEY',
-    authDomain: 'YOUR_PROJECT_ID.firebaseapp.com',
-    projectId: 'YOUR_PROJECT_ID',
-    storageBucket: 'YOUR_PROJECT_ID.firebasestorage.app',
-    messagingSenderId: 'YOUR_SENDER_ID',
-    appId: 'YOUR_APP_ID',
+    apiKey: 'AIzaSyAVAqeSzLUfb8Jq-_DIiBIn40KHzLyIqmM',
+    authDomain: 'namaazy-status.firebaseapp.com',
+    projectId: 'namaazy-status',
+    storageBucket: 'namaazy-status.firebasestorage.app',
+    messagingSenderId: '620392336473',
+    appId: '1:620392336473:web:5d41898ab94dc13913f548',
   };
 
   var STALE_MS = 15 * 60 * 1000; // no check for 15 min = status unknown
@@ -314,7 +314,7 @@
 
     var params = new URLSearchParams(window.location.search);
     var demoForced = params.has('demo');
-    var configured = FIREBASE_CONFIG.projectId !== 'YOUR_PROJECT_ID';
+    var configured = FIREBASE_CONFIG.projectId !== 'namaazy-status';
 
     if (demoForced || !configured) {
       // Demo mode: render mock data, no Firebase needed.
