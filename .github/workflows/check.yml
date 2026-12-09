@@ -13,8 +13,9 @@ jobs:
         with:
           node-version: 20
       - name: Install checker dependencies
-        run: npm install --no-audit --no-fund
-        working-directory: scripts
+        run: |
+          npm install --no-audit --no-fund --prefix scripts
+          npm install --no-audit --no-fund --prefix functions/recordCheck
       - uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.GCP_SA_KEY }}
