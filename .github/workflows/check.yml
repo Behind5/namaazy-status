@@ -1,25 +1,28 @@
 name: Check namaazy.com
-
 on:
   schedule:
     - cron: '*/5 * * * *'
   workflow_dispatch:
-
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 5
     steps:
-      - name: Probe site and report to recordCheck
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install checker dependencies
+        run: npm install --no-audit --no-fund
+        working-directory: scripts
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+      - name: Probe site and record result
         env:
-          FUNCTION_URL: ${{ vars.FUNCTION_URL }}
           CHECKER_KEY: ${{ secrets.CHECKER_KEY }}
         run: |
           set -euo pipefail
-          if [ -z "${FUNCTION_URL:-}" ]; then
-            echo "FUNCTION_URL repo variable is not set — add it in repo Settings > Variables."
-            exit 1
-          fi
           if [ -z "${CHECKER_KEY:-}" ]; then
             echo "CHECKER_KEY secret is not set — add it in repo Settings > Secrets."
             exit 1
@@ -35,7 +38,4 @@ jobs:
             status="down"
           fi
           echo "site http=$code time_ms=$ms status=$status"
-          curl -s -o /dev/null -w "function HTTP %{http_code}\n" \
-            -X POST "$FUNCTION_URL" \
-            -H 'Content-Type: application/json' \
-            -d "{\"status\":\"$status\",\"ms\":$ms,\"http\":$code,\"key\":\"$CHECKER_KEY\"}"
+          node scripts/record-check.js "$status" "$ms" "$code"
