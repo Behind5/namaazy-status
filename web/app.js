@@ -314,7 +314,7 @@
 
     var params = new URLSearchParams(window.location.search);
     var demoForced = params.has('demo');
-    var configured = FIREBASE_CONFIG.projectId !== 'namaazy-status';
+    var configured = FIREBASE_CONFIG.apiKey.indexOf('YOUR_') !== 0;
 
     if (demoForced || !configured) {
       // Demo mode: render mock data, no Firebase needed.
