@@ -1,0 +1,41 @@
+name: Check namaazy.com
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Probe site and report to recordCheck
+        env:
+          FUNCTION_URL: ${{ vars.FUNCTION_URL }}
+          CHECKER_KEY: ${{ secrets.CHECKER_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${FUNCTION_URL:-}" ]; then
+            echo "FUNCTION_URL repo variable is not set — add it in repo Settings > Variables."
+            exit 1
+          fi
+          if [ -z "${CHECKER_KEY:-}" ]; then
+            echo "CHECKER_KEY secret is not set — add it in repo Settings > Secrets."
+            exit 1
+          fi
+          out=$(curl -s -o /dev/null -w "%{http_code} %{time_total}" --max-time 25 https://namaazy.com 2>/dev/null || true)
+          code=$(echo "$out" | awk '{print $1}')
+          total=$(echo "$out" | awk '{print $2}')
+          if [ -z "$code" ]; then code=0; total=25; fi
+          ms=$(awk -v t="$total" 'BEGIN {printf "%d", t * 1000}')
+          if [ "$code" -ge 200 ] && [ "$code" -lt 400 ]; then
+            status="up"
+          else
+            status="down"
+          fi
+          echo "site http=$code time_ms=$ms status=$status"
+          curl -s -o /dev/null -w "function HTTP %{http_code}\n" \
+            -X POST "$FUNCTION_URL" \
+            -H 'Content-Type: application/json' \
+            -d "{\"status\":\"$status\",\"ms\":$ms,\"http\":$code,\"key\":\"$CHECKER_KEY\"}"
