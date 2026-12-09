@@ -5,7 +5,6 @@ on:
 
 permissions:
   contents: write
-  workflows: write
 
 jobs:
   unpack:
@@ -23,6 +22,7 @@ jobs:
           else
             cp -a /tmp/unzipped/. .
           fi
+          rm -rf .github
           rm -f namaazy-status-deploy.zip
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
