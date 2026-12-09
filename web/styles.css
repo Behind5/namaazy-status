@@ -22,6 +22,9 @@ body {
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   line-height: 1.5;
 }
+/* Hide the page scrollbar — touch scrolling still works. */
+html { scrollbar-width: none; }
+::-webkit-scrollbar { display: none; }
 .wrap { max-width: 860px; margin: 0 auto; padding: 28px 18px 48px; }
 
 /* Header */
