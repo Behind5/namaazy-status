@@ -1,0 +1,30 @@
+name: Unpack ZIP
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Unpack deploy ZIP to repo root
+        run: |
+          mkdir -p /tmp/unzipped
+          unzip -o namaazy-status-deploy.zip -d /tmp/unzipped
+          if [ ! -d /tmp/unzipped/web ] && [ "$(find /tmp/unzipped -mindepth 1 -maxdepth 1 -type d | wc -l)" = "1" ]; then
+            src=$(find /tmp/unzipped -mindepth 1 -maxdepth 1 -type d)
+            cp -a "$src"/. .
+          else
+            cp -a /tmp/unzipped/. .
+          fi
+          rm -f namaazy-status-deploy.zip
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Unpack deploy ZIP" || echo "nothing to commit"
+          git push
