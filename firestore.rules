@@ -25,7 +25,7 @@ service cloud.firestore {
     // Pre-aggregated counters used for uptime % (24h / 7d / 30d).
     // Hourly buckets: stats/hourly/YYYY-MM-DD-HH
     // Daily buckets:  stats/daily/YYYY-MM-DD
-    match /stats/{bucket}/{id} {
+        match /stats/{id} {
       allow read: if true;
       allow write: if false;
     }
