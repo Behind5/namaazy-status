@@ -1,0 +1,36 @@
+name: Unpack deploy ZIP
+on:
+  workflow_dispatch:
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip to repo root (if needed)
+        run: |
+          ZIP="namaazy-status-noscrollbar.zip"
+          ls -la "$ZIP"
+          rm -rf /tmp/unzipped && mkdir -p /tmp/unzipped
+          unzip -o "$ZIP" -d /tmp/unzipped
+          find /tmp/unzipped -type f | sort
+          if [ -d /tmp/unzipped/web ]; then
+            cp -a /tmp/unzipped/. .
+          else
+            NESTED=$(find /tmp/unzipped -path "*/web/styles.css" -print -quit)
+            if [ -n "$NESTED" ]; then
+              SRC=$(dirname "$(dirname "$NESTED")")
+              cp -a "$SRC/." .
+            else
+              echo "web/styles.css not found in ZIP" >&2; find /tmp/unzipped -type f; exit 1
+            fi
+          fi
+          rm -f "$ZIP" .github/workflows/unpack.yml
+          git status --short
+      - name: Commit unpacked files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "No changes"; else git commit -m "Unpack deploy ZIP (web/styles.css)" && git push; fi
