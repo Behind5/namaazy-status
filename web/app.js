@@ -294,8 +294,8 @@
     var now = Date.now();
     var hIds = hourIds(now, 24);
     var dIds = dayIds(now, 90);
-    var hSnaps = await Promise.all(hIds.map(function (id) { return db.doc('stats/hourly/' + id).get(); }));
-    var dSnaps = await Promise.all(dIds.map(function (id) { return db.doc('stats/daily/' + id).get(); }));
+    var hSnaps = await Promise.all(hIds.map(function (id) { return db.doc('stats/hourly-' + id).get(); }));
+    var dSnaps = await Promise.all(dIds.map(function (id) { return db.doc('stats/daily-' + id).get(); }));
     var hourly = hSnaps.filter(function (s) { return s.exists; }).map(function (s) { return s.data(); });
     var daily = dIds.map(function (id, i) { var s = dSnaps[i]; return s.exists ? Object.assign({ _id: id }, s.data()) : null; }).filter(Boolean);
     renderUptime(hourly, daily);
