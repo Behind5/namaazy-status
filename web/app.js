@@ -192,7 +192,7 @@
   function renderUptime(hourly, daily) {
     var u24 = uptimePct(hourly);
     var u7 = uptimePct(daily.slice(0, 7));
-    var u30 = uptimePct(daily);
+    var u30 = uptimePct(daily.slice(0, 30));
     setUptime(els.up24, els.up24note, u24, 'checks in the last 24 h');
     setUptime(els.up7, els.up7note, u7, 'checks in the last 7 days');
     setUptime(els.up30, els.up30note, u30, 'checks in the last 30 days');
@@ -290,18 +290,6 @@
     if (els.uptime90) els.uptime90.textContent = u90 ? fmtPct(u90) + ' uptime' : '—';
   }
 
-  async function loadStats(db) {
-    var now = Date.now();
-    var hIds = hourIds(now, 24);
-    var dIds = dayIds(now, 90);
-    var hSnaps = await Promise.all(hIds.map(function (id) { return db.doc('stats/hourly-' + id).get(); }));
-    var dSnaps = await Promise.all(dIds.map(function (id) { return db.doc('stats/daily-' + id).get(); }));
-    var hourly = hSnaps.filter(function (s) { return s.exists; }).map(function (s) { return s.data(); });
-    var daily = dIds.map(function (id, i) { var s = dSnaps[i]; return s.exists ? Object.assign({ _id: id }, s.data()) : null; }).filter(Boolean);
-    renderUptime(hourly, daily);
-    renderBars(dIds, daily);
-  }
-
   function boot() {
     els = {
       banner: $('banner'), bannerTitle: $('bannerTitle'), bannerSub: $('bannerSub'),
@@ -344,12 +332,15 @@
     }
     var db = firebase.firestore();
 
+    var lastMeta = null;
     db.doc('meta/current').onSnapshot(function (snap) {
       var meta = snap.exists ? snap.data() : null;
       if (meta) meta.checkedAt = toMs(meta.checkedAt);
+      lastMeta = meta;
       renderBanner(meta);
       renderComponent(meta);
     }, function () {
+      lastMeta = null;
       renderBanner(null);
       renderComponent(null);
     });
@@ -362,8 +353,25 @@
       }));
     });
 
-    loadStats(db);
-    setInterval(function () { loadStats(db); }, REFRESH_MS);
+    // Stats come from ONE precomputed doc (meta/summary), written by the
+    // checker after every run. The page used to read 114 bucket docs
+    // every minute — that is what burned the free Firestore read quota.
+    db.doc('meta/summary').onSnapshot(function (snap) {
+      var s = snap.exists ? snap.data() : null;
+      var hourly = (s && s.hourly) || [];
+      var daily = (s && s.daily) || [];
+      renderUptime(hourly, daily);
+      renderBars(dayIds(Date.now(), 90), daily);
+    });
+
+    // Re-render the banner every minute so "Last checked x min ago" stays
+    // fresh. This reads nothing from Firestore — it reuses lastMeta.
+    setInterval(function () {
+      if (lastMeta) {
+        renderBanner(lastMeta);
+        renderComponent(lastMeta);
+      }
+    }, REFRESH_MS);
   }
 
   if (typeof document !== 'undefined') {

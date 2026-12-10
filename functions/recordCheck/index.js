@@ -119,10 +119,75 @@ async function handleCheck(body) {
   batch.set(db.doc('stats/daily-' + dayId(nowDate)),
     { up: upInc, down: downInc, checks: one, totalMs: msAdd }, { merge: true });
   await batch.commit();
+
+  // --- 5. Refresh the precomputed summary (best-effort) -----------------
+  // The status page reads ONE doc (meta/summary) instead of 114 bucket
+  // docs every minute. If this fails (e.g. quota), the check above has
+  // already been recorded, so never let a summary failure fail the run.
+  try {
+    await updateSummary(nowDate);
+  } catch (e) {
+    console.error('summary update failed (check already recorded):', e && e.message ? e.message : e);
+  }
+
   return {
     httpStatus: 200,
     payload: { ok: true, status: status, incident: incidentId, opened: opened, closed: closed },
   };
+}
+
+/** Sum up/down/checks/totalMs over bucket docs ({up, down, checks, totalMs}). */
+function sumBuckets(list) {
+  var up = 0, down = 0, checks = 0, ms = 0;
+  for (var i = 0; i < list.length; i++) {
+    var b = list[i] || {};
+    up += b.up || 0;
+    down += b.down || 0;
+    checks += b.checks || 0;
+    ms += b.totalMs || 0;
+  }
+  return { up: up, down: down, checks: checks, totalMs: ms };
+}
+
+/**
+ * Recompute the page's stats from the hourly/daily buckets and store them
+ * in ONE doc, meta/summary, so the page reads 1 doc instead of 114
+ * (24 hourly + 90 daily) every minute. Reads here cost ~114 per checker
+ * run (~12–24 runs/day = well under the free 50k/day read quota).
+ * The page renders renderUptime(hourly, daily) + renderBars(dayIds, daily)
+ * from summary.hourly / summary.daily, same shapes as the bucket reads.
+ */
+async function updateSummary(nowDate, dbOverride) {
+  var fdb = dbOverride || db;
+  var hIds = [];
+  var d = new Date(nowDate.getTime());
+  d.setUTCMinutes(0, 0, 0);
+  for (var i = 0; i < 24; i++) {
+    hIds.push(hourId(d));
+    d.setUTCHours(d.getUTCHours() - 1);
+  }
+  var dayIdsList = [];
+  var dd = new Date(nowDate.getTime());
+  dd.setUTCHours(0, 0, 0, 0);
+  for (var j = 0; j < 90; j++) {
+    dayIdsList.push(dayId(dd));
+    dd.setUTCDate(dd.getUTCDate() - 1);
+  }
+  var hSnaps = await Promise.all(hIds.map(function (id) { return fdb.doc('stats/hourly-' + id).get(); }));
+  var dSnaps = await Promise.all(dayIdsList.map(function (id) { return fdb.doc('stats/daily-' + id).get(); }));
+  var hourly = hSnaps.filter(function (s) { return s.exists; }).map(function (s) { return s.data(); });
+  var daily = dayIdsList.map(function (id, idx) {
+    var s = dSnaps[idx];
+    if (!s.exists) return null;
+    var data = s.data() || {};
+    return { _id: id, up: data.up || 0, down: data.down || 0, checks: data.checks || 0, totalMs: data.totalMs || 0 };
+  }).filter(Boolean);
+  await fdb.doc('meta/summary').set({
+    hourly: hourly,
+    daily: daily,
+    computedAt: admin.firestore.Timestamp.now(),
+  }, { merge: true });
+  return { hourly: hourly.length, daily: daily.length };
 }
 
 exports.recordCheck = functions.https.onRequest(async (req, res) => {
@@ -139,5 +204,7 @@ exports.recordCheck = functions.https.onRequest(async (req, res) => {
 });
 
 module.exports.handleCheck = handleCheck;
+module.exports.updateSummary = updateSummary;
+module.exports.sumBuckets = sumBuckets;
 module.exports.hourId = hourId;
 module.exports.dayId = dayId;
